@@ -7,6 +7,7 @@ on:
       - "[0-9]+.[0-9]+.[0-9]+.post[0-9]+"
       - "[0-9]+.[0-9]+.[0-9]+[a-b][0-9]+"
       - "[0-9]+.[0-9]+.[0-9]+rc[0-9]+"
+  pull_request:
 
 jobs:
   binary-wheels:
@@ -27,6 +28,13 @@ jobs:
           # GitHub's ARM runners can't run 32-bit ARM code, so this has to be emulated too
           - os: ubuntu-latest
             archs: armv7l
+          # Emulated riscv64 builds are split into two jobs to cut down the time needed for building
+          - os: ubuntu-latest
+            archs: riscv64
+            libc: manylinux
+          - os: ubuntu-latest
+            archs: riscv64
+            libc: musllinux
           - os: ubuntu-24.04-arm
             archs: auto
           - os: windows-latest
@@ -58,7 +66,7 @@ jobs:
         CIBW_TEST_GROUPS: "test-wheels"
         # Testing is slow on the emulated architectures, so only test the oldest and newest Python
         # versions there, plus free-threaded Python
-        CIBW_TEST_SKIP: "cp31{2,3,4,4t}-*linux_{ppc64le,s390x,armv7l}"
+        CIBW_TEST_SKIP: "cp31{2,3,4,4t}-*linux_{ppc64le,s390x,armv7l,riscv64}"
         CIBW_TEST_COMMAND: "pytest {project}/tests"
         # Install Rust in cibuildwheel environments (the minimal profile leaves out the
         # documentation and tools that are slow to install, especially under emulation)
@@ -111,6 +119,7 @@ jobs:
         path: dist/*
 
   publish:
+    if: github.event_name != 'pull_request'
     needs:
       - binary-wheels
       - pyodide-wheels
@@ -129,6 +138,7 @@ jobs:
       uses: pypa/gh-action-pypi-publish@release/v1
 
   release:
+    if: github.event_name != 'pull_request'
     name: Create a GitHub release
     needs:
       - binary-wheels
